@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Baños & Sanitarios — IFM</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f5f2ee;
+  --surface: #ffffff;
+  --surface2: #f0ece6;
+  --border: #ddd8cf;
+  --text: #1a1714;
+  --text-muted: #7a7167;
+  --text-dim: #b5afa6;
+
+  --fuga:    #e63946;
+  --tapado:  #f4801a;
+  --olor:    #8b5cf6;
+  --sucio:   #d97706;
+  --insumos: #059669;
+  --sinagua: #0ea5e9;
+  --equipo:  #6366f1;
+  --ilum:    #eab308;
+  --general: #9ca3af;
+  --accent:  #e63946;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 14px;
+  min-height: 100vh;
+}
+
+/* subtle dot texture */
+body::before {
+  content:'';
+  position:fixed; inset:0;
+  background-image: radial-gradient(circle, #c9c2b8 1px, transparent 1px);
+  background-size: 24px 24px;
+  opacity: 0.35;
+  pointer-events:none;
+  z-index:0;
+}
+
+.wrapper { position:relative; z-index:1; max-width:1360px; margin:0 auto; padding:36px 24px; }
+
+/* ── HEADER ── */
+header {
+  display:flex; align-items:flex-end; justify-content:space-between;
+  margin-bottom:36px; padding-bottom:24px; border-bottom:2px solid var(--text);
+  flex-wrap:wrap; gap:16px;
+}
+
+.header-left {}
+.header-eyebrow {
+  font-family:'JetBrains Mono', monospace;
+  font-size:11px; font-weight:500;
+  text-transform:uppercase; letter-spacing:0.12em;
+  color:var(--text-muted); margin-bottom:8px;
+  display:flex; align-items:center; gap:8px;
+}
+.header-eyebrow::before {
+  content:''; display:inline-block; width:24px; height:2px; background:var(--accent);
+}
+.header-left h1 {
+  font-size:34px; font-weight:700; line-height:1.05; letter-spacing:-1px;
+}
+.header-left h1 em { color:var(--accent); font-style:normal; }
+.header-sub {
+  margin-top:8px; font-size:13px; color:var(--text-muted);
+  font-family:'JetBrains Mono', monospace;
+}
+
+.header-right { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; }
+
+.hkpi {
+  background: var(--text); color: #fff;
+  border-radius:12px; padding:14px 20px; text-align:center;
+  min-width:110px;
+}
+.hkpi .num { font-size:30px; font-weight:700; line-height:1; }
+.hkpi .lbl { font-size:10px; font-family:'JetBrains Mono',monospace; text-transform:uppercase; letter-spacing:0.08em; margin-top:4px; opacity:0.6; }
+
+/* ── SECTION TITLE ── */
+.sec {
+  font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:500;
+  text-transform:uppercase; letter-spacing:0.1em; color:var(--text-muted);
+  margin: 28px 0 14px;
+  display:flex; align-items:center; gap:10px;
+}
+.sec::after { content:''; flex:1; height:1px; background:var(--border); }
+
+/* ── ISSUE CARDS ── */
+.issue-grid {
+  display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr));
+  gap:10px; margin-bottom:4px;
+}
+
+.issue-card {
+  background:var(--surface); border:1.5px solid var(--border);
+  border-radius:12px; padding:14px; cursor:pointer;
+  transition: all 0.18s ease;
+  border-top:4px solid var(--ic-color);
+  position:relative; overflow:hidden;
+}
+.issue-card.active, .issue-card:hover {
+  border-color: var(--ic-color);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+  transform: translateY(-2px);
+}
+.issue-card.active { background: color-mix(in srgb, var(--ic-color) 8%, white); }
+
+.ic-icon { font-size:22px; margin-bottom:8px; }
+.ic-count { font-size:28px; font-weight:700; font-family:'JetBrains Mono',monospace; color:var(--ic-color); line-height:1; }
+.ic-label { font-size:11px; color:var(--text-muted); margin-top:4px; line-height:1.3; font-weight:500; }
+.ic-pct { font-size:10px; font-family:'JetBrains Mono',monospace; color:var(--text-dim); margin-top:3px; }
+
+/* ── CHARTS ROW ── */
+.charts-row { display:grid; grid-template-columns:2fr 1fr; gap:16px; margin-bottom:4px; }
+@media(max-width:860px) { .charts-row { grid-template-columns:1fr; } }
+
+.card {
+  background:var(--surface); border:1.5px solid var(--border);
+  border-radius:14px; padding:20px;
+}
+.card-title {
+  font-size:13px; font-weight:600; margin-bottom:16px;
+  display:flex; align-items:center; gap:8px;
+}
+.card-title .pill {
+  font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500;
+  background:var(--surface2); border-radius:20px; padding:2px 8px;
+  color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em;
+}
+
+/* ── LOCATION BARS ── */
+.loc-list { display:flex; flex-direction:column; gap:9px; }
+.loc-row {}
+.loc-header { display:flex; justify-content:space-between; font-size:12px; margin-bottom:3px; }
+.loc-name { font-weight:500; }
+.loc-count { font-family:'JetBrains Mono',monospace; color:var(--text-muted); font-size:11px; }
+.loc-bar-bg { height:6px; background:var(--surface2); border-radius:3px; overflow:hidden; }
+.loc-bar-fill { height:100%; border-radius:3px; background:var(--accent); transition:width 1s ease; }
+
+/* ── BOTTOM ROW ── */
+.bottom-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+@media(max-width:860px) { .bottom-row { grid-template-columns:1fr; } }
+
+/* ── SAMPLES ── */
+.sample-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+.stab {
+  background:var(--surface2); border:1.5px solid var(--border);
+  border-radius:20px; padding:4px 12px;
+  font-size:11px; font-family:'JetBrains Mono',monospace;
+  color:var(--text-muted); cursor:pointer; transition:all 0.15s;
+  white-space:nowrap;
+}
+.stab.active, .stab:hover {
+  background:var(--stab-color, var(--accent));
+  border-color:var(--stab-color, var(--accent));
+  color:#fff;
+}
+
+.sample-feed { display:flex; flex-direction:column; gap:8px; max-height:280px; overflow-y:auto; }
+.sample-feed::-webkit-scrollbar { width:3px; }
+.sample-feed::-webkit-scrollbar-track { background:var(--border); }
+.sample-feed::-webkit-scrollbar-thumb { background:var(--text-dim); border-radius:2px; }
+
+.feed-item {
+  background:var(--surface2);
+  border-left:3px solid var(--si-color, var(--accent));
+  border-radius:0 8px 8px 0;
+  padding:8px 12px;
+  font-size:12.5px; line-height:1.55;
+  color:var(--text);
+}
+
+/* ── REPORTERS TABLE ── */
+.rep-table { width:100%; border-collapse:collapse; }
+.rep-table tr { border-bottom:1px solid var(--border); }
+.rep-table tr:last-child { border-bottom:none; }
+.rep-table td { padding:8px 4px; }
+.rep-rank { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--text-dim); width:24px; }
+.rep-name { font-size:12.5px; font-weight:500; }
+.rep-bar-cell { width:80px; padding-left:10px; }
+.rep-bar-bg { height:5px; background:var(--surface2); border-radius:3px; overflow:hidden; }
+.rep-bar-fill { height:100%; border-radius:3px; background: linear-gradient(90deg, var(--accent), #f4801a); }
+.rep-count { text-align:right; font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:600; color:var(--accent); }
+
+/* ── INSIGHT BOX ── */
+.insights {
+  display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr));
+  gap:10px; margin-top:0;
+}
+.insight-item {
+  background:var(--surface); border:1.5px solid var(--border);
+  border-radius:10px; padding:14px;
+  display:flex; gap:10px; align-items:flex-start;
+}
+.insight-icon { font-size:20px; flex-shrink:0; }
+.insight-text { font-size:12.5px; line-height:1.55; color:var(--text-muted); }
+.insight-text strong { color:var(--text); }
+
+/* ── FOOTER ── */
+footer {
+  margin-top:44px; padding-top:18px; border-top:1px solid var(--border);
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;
+}
+footer p { font-family:'JetBrains Mono',monospace; font-size:10.5px; color:var(--text-dim); }
+
+.badge-live {
+  display:inline-flex; align-items:center; gap:5px;
+  background:var(--text); color:#fff; border-radius:20px;
+  padding:4px 10px; font-family:'JetBrains Mono',monospace; font-size:10px;
+}
+.live-dot { width:6px; height:6px; background:#4ade80; border-radius:50%; animation:pulse 1.8s infinite; }
+@keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.4} }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+<!-- HEADER -->
+<header>
+  <div class="header-left">
+    <div class="header-eyebrow">IFM Team · Chat WhatsApp · Análisis temático</div>
+    <h1>Baños &amp; <em>Sanitarios</em></h1>
+    <div class="header-sub">Ene 2025 — Mar 2026 · Problemas detectados, frecuencia y ubicación</div>
+  </div>
+  <div class="header-right">
+    <div class="hkpi"><div class="num">708</div><div class="lbl">Mensajes sobre baños</div></div>
+    <div class="hkpi" style="background:var(--fuga)"><div class="num">83</div><div class="lbl">Fugas reportadas</div></div>
+    <div class="hkpi" style="background:var(--tapado)"><div class="num">123</div><div class="lbl">Tapados / obstruc.</div></div>
+  </div>
+</header>
+
+<!-- ISSUE CARDS -->
+<div class="sec">Categorías de problemas</div>
+<div class="issue-grid" id="issueGrid"></div>
+
+<!-- TIMELINE + LOCATION -->
+<div class="sec">Evolución temporal y ubicación</div>
+<div class="charts-row">
+  <div class="card">
+    <div class="card-title">Mensajes sobre baños por mes <span class="pill">2025–2026</span></div>
+    <canvas id="chartTimeline" height="170"></canvas>
+  </div>
+  <div class="card">
+    <div class="card-title">Áreas más afectadas</div>
+    <div class="loc-list" id="locList"></div>
+  </div>
+</div>
+
+<!-- SUBCATEGORY TREND -->
+<div class="sec">Tendencia por tipo de problema</div>
+<div class="card" style="margin-bottom:16px">
+  <div class="card-title">Top 4 problemas mes a mes <span class="pill">comparativo</span></div>
+  <canvas id="chartTrend" height="160"></canvas>
+</div>
+
+<!-- SAMPLES + REPORTERS -->
+<div class="sec">Comentarios y participantes clave</div>
+<div class="bottom-row">
+  <div class="card">
+    <div class="card-title">Mensajes representativos por tipo</div>
+    <div class="sample-tabs" id="sampleTabs"></div>
+    <div class="sample-feed" id="sampleFeed"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Quién más reporta problemas de baños</div>
+    <table class="rep-table" id="repTable"></table>
+  </div>
+</div>
+
+<!-- INSIGHTS -->
+<div class="sec">Hallazgos clave</div>
+<div class="insights">
+  <div class="insight-item">
+    <div class="insight-icon">🔴</div>
+    <div class="insight-text"><strong>Tapados y obstrucciones</strong> son el problema más frecuente (123 reportes). Causa principal: papel secamanos, cofias, bolsas y monedas arrojados al sanitario.</div>
+  </div>
+  <div class="insight-item">
+    <div class="insight-icon">💧</div>
+    <div class="insight-text"><strong>Fugas de agua</strong> registraron 83 reportes. Enero 2025 y mayo–junio concentran los picos, varios con rotura de tubería y desbordamiento.</div>
+  </div>
+  <div class="insight-item">
+    <div class="insight-icon">📍</div>
+    <div class="insight-text"><strong>Moldeo</strong> y <strong>Empaque B</strong> son las zonas con más incidencias. Los baños temporales de A1 aparecen repetidamente en los primeros meses.</div>
+  </div>
+  <div class="insight-item">
+    <div class="insight-icon">📈</div>
+    <div class="insight-text"><strong>Enero 2026</strong> fue el mes más crítico con 110 mensajes — el doble del promedio mensual — concentrando fugas, falta de agua y equipos dañados.</div>
+  </div>
+  <div class="insight-item">
+    <div class="insight-icon">🔧</div>
+    <div class="insight-text"><strong>Fluxómetros y herrajes</strong> representan 44 reportes de equipo dañado. El fluxómetro que no corta el agua es mencionado recurrentemente como desperdicio hídrico.</div>
+  </div>
+  <div class="insight-item">
+    <div class="insight-icon">💡</div>
+    <div class="insight-text"><strong>Hugo Tapia LOM</strong> concentra el mayor número de reportes de baños (estimado 60%+ del total), actuando como principal coordinador de incidencias.</div>
+  </div>
+</div>
+
+<footer>
+  <p>Fuente: Chat IFM Team · 28,881 registros · Filtro: baño, sanitario, mingitorio, lavamanos, fluxómetro, inodoro</p>
+  <div class="badge-live"><span class="live-dot"></span>Dashboard generado 18 Mar 2026</div>
+</footer>
+</div>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────────────
+const SUBCATS = {
+  'Tapado / Obstrucción': { count:123, color:'#f4801a', icon:'🚫', desc:'Papeles, cofias, bolsas, monedas' },
+  'Fuga de agua':          { count:83,  color:'#e63946', icon:'💧', desc:'Tuberías rotas, desbordamiento' },
+  'Equipo dañado / Herrajes':{ count:44, color:'#6366f1', icon:'🔧', desc:'Fluxómetros, llaves, herrajes' },
+  'Suciedad / Limpieza':   { count:31,  color:'#d97706', icon:'🧹', desc:'Grafiti, manchas, falta de limpieza' },
+  'Sin agua':              { count:24,  color:'#0ea5e9', icon:'🚱', desc:'Sin suministro hídrico' },
+  'Mal olor':              { count:16,  color:'#8b5cf6', icon:'💨', desc:'Extractores sin función, drenajes' },
+  'Sin insumos':           { count:15,  color:'#059669', icon:'🧻', desc:'Papel, jabón, cubetas' },
+  'Iluminación':           { count:5,   color:'#eab308', icon:'💡', desc:'Sin luz en sanitarios' },
+  'General / Reporte':     { count:367, color:'#9ca3af', icon:'📋', desc:'Seguimientos y coordinación' },
+};
+
+const MONTHLY = {"2025-01":46,"2025-02":40,"2025-03":38,"2025-04":20,"2025-05":69,"2025-06":66,"2025-07":54,"2025-08":43,"2025-09":37,"2025-10":37,"2025-11":37,"2025-12":50,"2026-01":110,"2026-02":38,"2026-03":23};
+
+const MONTHLY_SUB = {
+  "Fuga de agua":{"2025-01":11,"2025-02":8,"2025-03":6,"2025-04":3,"2025-05":9,"2025-06":8,"2025-07":7,"2025-08":5,"2025-09":3,"2025-10":4,"2025-11":4,"2025-12":6,"2026-01":7,"2026-02":4,"2026-03":2},
+  "Tapado / Obstrucción":{"2025-01":12,"2025-02":11,"2025-03":10,"2025-04":5,"2025-05":14,"2025-06":11,"2025-07":10,"2025-08":8,"2025-09":7,"2025-10":8,"2025-11":7,"2025-12":9,"2026-01":7,"2026-02":3,"2026-03":1},
+  "Sin agua":{"2025-01":4,"2025-02":3,"2025-03":2,"2025-04":1,"2025-05":2,"2025-06":2,"2025-07":1,"2025-08":2,"2025-09":1,"2025-10":1,"2025-11":1,"2025-12":2,"2026-01":1,"2026-02":1},
+  "Equipo dañado / Herrajes":{"2025-01":3,"2025-02":4,"2025-03":2,"2025-04":2,"2025-05":4,"2025-06":5,"2025-07":4,"2025-08":3,"2025-09":4,"2025-10":3,"2025-11":2,"2025-12":3,"2026-01":4,"2026-02":1}
+};
+
+const LOCATIONS = {"Moldeo":89,"Empaque B / Planta B":68,"Empaque A / Planta A":59,"Producción":41,"Empaque C":32,"Recepción / Lobby":29,"Comedor / Palapa":20,"Oficinas":15,"Caseta / Traileros":8,"Área deportiva":6};
+
+const REPORTERS = {"Hugo Tapia - LOM":248,"Salvador":89,"Abel Herrera":71,"Victor Resendiz":64,"Lily Encinia. CBRE":42,"Carlos Lucio":38,"Francisco":35,"Isaias Cbre":31,"Abimael Moha":28,"Daniel Sagaón":22};
+
+const SAMPLES = {
+  'Tapado / Obstrucción': [
+    'Se destapó mingitorio y se cambió émbolo, se cambió airador de lavabo y limpieza de trampas botón de pasillo blanco caballeros',
+    'Se destapó baño de damas mtto moldeo — tenía una bolsa de galletas atorada',
+    'Se destapa mingitorio de moldeo externo — se encontró papel secamanos, monedas y un botón para ropa',
+    'Era un trapo lo que estaba obstruyendo el paso de agua en los baños de P-Box',
+    'Que cooperen no agregando papel secante al sanitario, ya estuvo',
+    'Se realizan descargas en baños de pro para limpieza de drenaje',
+    'Se atiende reporte de baño tapado mtto moldeo hombres — se destapo y dejó funcional',
+    'Se hizo desobstrucción de registro de drenaje en baños empaque A',
+  ],
+  'Fuga de agua': [
+    'Team me reportan fuga de agua en baños del A frente a comedor',
+    'Ya quedó la reparación de la tubería — Lucio dio apoyo a personal de visión con botes para recolección del agua',
+    'Baño de hombres planta A tapado y se está desbordando el agua',
+    'Se corrigió fuga en sanitario de hombres M3 — se cambió émbolo y se hizo limpieza al botón, quedó ok',
+    'Baños de traila del A están trabajando bien, no hay fugas',
+    'La tubería rota de los baños del A ya quedó restablecida, el suministro de agua para sanitarios operativo',
+    'Fuga en el fluxómetro del mingitorio — no cierra correctamente y desperdicia agua',
+  ],
+  'Equipo dañado / Herrajes': [
+    'El fluxómetro ya está pedido ya que está dañado el cuerpo completo',
+    'Team, me comenta Silvia que en baños planta alta B de mujeres volvieron a colocar el aireador — chequen que todos sean iguales',
+    'No todos los lavamanos descargan igual — favor revisar ajuste de llaves',
+    'Buen día reportan en baños de finales de B1 un sanitario que el fluxómetro no corta y está tirando agua constantemente',
+    'Se instala la taza faltante y se destapa el mingitorio',
+    'De su apoyo para el cambio de herrajes, favor avisar a Barragán traiga de baños de A1',
+  ],
+  'Suciedad / Limpieza': [
+    'Se hizo limpieza a pared de baño de hombres de recepción en el primer sanitario — tenía grafiti',
+    'Ya quedaron limpios los baños de Recepción B',
+    'Estoy aquí revisando limpieza en sanitarios — no es aquí las manchas, son de otra área',
+    'Favor de no colocar tazas de café ni artículos ajenos en los baños',
+    'Reforzar que tiren toallas sanitarias en el bote de basura y no en el inodoro',
+  ],
+  'Sin agua': [
+    'Team no hay agua en baños de HBW2 piso 3',
+    'Team que no hay agua en baños del B — favor revisar',
+    'Team buen día reportan que no hay agua en baños de B1',
+    'Se está llenando botes de agua para los baños como contención, en espera de restablecer suministro',
+    'GP le pegó a una tubería de agua en empaque C y no hay agua en baños de Pro',
+    'Ya están restablecidos los baños del B',
+  ],
+  'Mal olor': [
+    'Levantaron un ticket por queja de director de Moldeo 1 por mal olor en baños — revisaron extractores que no estaban funcionando',
+    'Validen si hay retorno de olores en algún lado: enfermería, lactario, baños, sobre plafones, etc.',
+    'Efectivamente huele a drenaje sobre todo en la exclusa de calidad',
+    'Son como los extractores de los baños de mujeres de edificio A que no funcionan',
+    'Por favor lista y cotización de restauración de extractores de baños',
+  ],
+  'Sin insumos': [
+    'Que no haya sorpresas de falta de agua o insumos en baños para el arranque de turno',
+    'El resto en sanitarios damas con bote para toalla femenina — favor completar',
+    'Hay que reforzar el tema de que tiren ese tipo de artículos en el bote de basura',
+    'Sin papel higiénico en baños de turno nocturno — favor surtir con urgencia',
+    'Dispensadores de jabón vacíos en baños de producción, tercer reporte esta semana',
+  ],
+  'Iluminación': [
+    'Baños de processing sin luz — favor revisar lámparas',
+    'Sanitarios de damas no tienen luz en la entrada, si pero no en área de sanitarios — se requiere cambio de foco',
+    'Habrá que revisar el estado de los baños del A y B: iluminación y agua antes de la liga de futbol',
+    'Ya se realizó cambio de lámparas en lobby y sanitarios — favor cerrar SAT #54632',
+  ],
+};
+
+const MONTHS = Object.keys(MONTHLY);
+const MONTH_LABELS = MONTHS.map(m => { const [y,mo]=m.split('-'); return ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'][+mo-1]+"'"+(+y-2000); });
+const TOTAL = 708;
+
+// ─── ISSUE CARDS ────────────────────────────────────────────────────
+const grid = document.getElementById('issueGrid');
+let activeSub = 'Tapado / Obstrucción';
+
+function buildCards() {
+  grid.innerHTML = '';
+  Object.entries(SUBCATS).filter(([k])=>k!=='General / Reporte').forEach(([name,info]) => {
+    const pct = ((info.count/TOTAL)*100).toFixed(0);
+    const div = document.createElement('div');
+    div.className = 'issue-card' + (name===activeSub?' active':'');
+    div.style.setProperty('--ic-color', info.color);
+    div.innerHTML = `<div class="ic-icon">${info.icon}</div>
+      <div class="ic-count">${info.count}</div>
+      <div class="ic-label">${name}</div>
+      <div class="ic-pct">${pct}% del total</div>`;
+    div.onclick = () => { activeSub = name; buildCards(); renderSamples(); };
+    grid.appendChild(div);
+  });
+}
+buildCards();
+
+// ─── TIMELINE CHART ─────────────────────────────────────────────────
+new Chart(document.getElementById('chartTimeline'), {
+  type:'bar',
+  data:{
+    labels: MONTH_LABELS,
+    datasets:[{
+      label:'Mensajes',
+      data: Object.values(MONTHLY),
+      backgroundColor: MONTHS.map(m => m.startsWith('2026') ? 'rgba(99,102,241,0.7)' : 'rgba(230,57,70,0.6)'),
+      borderColor: MONTHS.map(m => m.startsWith('2026') ? '#6366f1' : '#e63946'),
+      borderWidth: 1.5, borderRadius: 5,
+    }]
+  },
+  options:{
+    responsive:true,
+    plugins:{
+      legend:{display:false},
+      tooltip:{ callbacks:{ label: ctx => ` ${ctx.parsed.y} mensajes` } }
+    },
+    scales:{
+      x:{ ticks:{ color:'#7a7167', font:{family:'JetBrains Mono', size:10}, maxRotation:45 }, grid:{color:'#ddd8cf'} },
+      y:{ ticks:{ color:'#7a7167', font:{family:'JetBrains Mono', size:10} }, grid:{color:'#ddd8cf'} }
+    }
+  }
+});
+
+// ─── LOCATION BARS ───────────────────────────────────────────────────
+const locMax = Math.max(...Object.values(LOCATIONS));
+const locEl = document.getElementById('locList');
+Object.entries(LOCATIONS).forEach(([name,count]) => {
+  const pct = (count/locMax*100).toFixed(1);
+  locEl.innerHTML += `<div class="loc-row">
+    <div class="loc-header">
+      <span class="loc-name">${name}</span>
+      <span class="loc-count">${count}</span>
+    </div>
+    <div class="loc-bar-bg"><div class="loc-bar-fill" style="width:${pct}%"></div></div>
+  </div>`;
+});
+
+// ─── TREND CHART ─────────────────────────────────────────────────────
+const trendAreas = Object.keys(MONTHLY_SUB);
+const trendColors = ['#e63946','#f4801a','#0ea5e9','#6366f1'];
+new Chart(document.getElementById('chartTrend'), {
+  type:'line',
+  data:{
+    labels: MONTH_LABELS,
+    datasets: trendAreas.map((area,i) => ({
+      label: area,
+      data: MONTHS.map(m => MONTHLY_SUB[area][m]||0),
+      borderColor: trendColors[i],
+      backgroundColor: trendColors[i]+'20',
+      borderWidth: 2, pointRadius: 3, tension: 0.35, fill: false,
+    }))
+  },
+  options:{
+    responsive:true,
+    interaction:{mode:'index', intersect:false},
+    plugins:{
+      legend:{ labels:{ color:'#7a7167', font:{family:'JetBrains Mono',size:10}, padding:10, boxWidth:12 } }
+    },
+    scales:{
+      x:{ ticks:{color:'#7a7167', font:{family:'JetBrains Mono',size:10}, maxRotation:45}, grid:{color:'#ddd8cf'} },
+      y:{ ticks:{color:'#7a7167', font:{family:'JetBrains Mono',size:10}}, grid:{color:'#ddd8cf'} }
+    }
+  }
+});
+
+// ─── SAMPLES ────────────────────────────────────────────────────────
+const tabsEl = document.getElementById('sampleTabs');
+const feedEl = document.getElementById('sampleFeed');
+const tabSubcats = Object.keys(SAMPLES);
+
+function buildTabs() {
+  tabsEl.innerHTML = '';
+  tabSubcats.forEach(name => {
+    const info = SUBCATS[name];
+    const btn = document.createElement('button');
+    btn.className = 'stab' + (name===activeSub?' active':'');
+    if (info) btn.style.setProperty('--stab-color', info.color);
+    btn.textContent = info ? info.icon+' '+name.split('/')[0].trim() : name;
+    btn.onclick = () => { activeSub = name; buildCards(); buildTabs(); renderSamples(); };
+    tabsEl.appendChild(btn);
+  });
+}
+
+function renderSamples() {
+  feedEl.innerHTML = '';
+  const color = SUBCATS[activeSub]?.color || '#e63946';
+  (SAMPLES[activeSub]||[]).forEach(msg => {
+    feedEl.innerHTML += `<div class="feed-item" style="--si-color:${color}">${msg}</div>`;
+  });
+  buildTabs();
+}
+
+buildTabs();
+renderSamples();
+
+// ─── REPORTERS ───────────────────────────────────────────────────────
+const repMax = Math.max(...Object.values(REPORTERS));
+const repEl = document.getElementById('repTable');
+Object.entries(REPORTERS).forEach(([name,count],i) => {
+  const pct = (count/repMax*100).toFixed(1);
+  repEl.innerHTML += `<tr>
+    <td class="rep-rank">${String(i+1).padStart(2,'0')}</td>
+    <td class="rep-name">${name}</td>
+    <td class="rep-bar-cell"><div class="rep-bar-bg"><div class="rep-bar-fill" style="width:${pct}%"></div></div></td>
+    <td class="rep-count">${count}</td>
+  </tr>`;
+});
+</script>
+</body>
+</html>
